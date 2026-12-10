@@ -137,6 +137,16 @@ body.fake-fullscreen #app{position:fixed;inset:0;width:100vw;height:100vh;z-inde
 .modal h1{font-size:16px}
 #tut-icon{font-size:34px}#tut-body{font-size:11px;padding:8px}
 }
+
+#mode-menu{padding:10px;margin:8px 0;background:rgba(0,12,24,.55);border:1px solid var(--border);border-radius:10px}
+#mode-menu .btn-row{margin:6px 0}
+#net-panel{display:none;text-align:left;background:rgba(0,0,0,.25);padding:9px;border-radius:8px;margin-top:8px}
+#net-panel.visible{display:block}
+#net-panel input{width:100%;padding:9px;background:#06182a;color:#dff6ff;border:1px solid var(--border);border-radius:7px;margin:5px 0}
+#net-status{font:12px monospace;color:var(--ok);margin:6px 0}
+#turn-btn{position:absolute;left:50%;transform:translateX(-50%);bottom:max(78px,calc(env(safe-area-inset-bottom) + 72px));z-index:26;padding:12px 17px;border-radius:12px;background:rgba(255,176,58,.2);border:2px solid rgba(255,176,58,.8);color:#ffd080;font-weight:800;font-size:12px;touch-action:manipulation}
+#turn-btn:disabled{opacity:.4}
+#net-hud{position:absolute;top:max(52px,calc(env(safe-area-inset-top) + 48px));left:10px;z-index:28;color:#9fffc2;background:rgba(0,15,25,.65);padding:5px 8px;border-radius:6px;font:11px monospace;display:none}
 .modal-content.wide{max-width:980px}
 .des-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:10px;text-align:left;align-items:start}
 @media (max-width:760px){.des-grid{grid-template-columns:1fr}}
@@ -171,6 +181,7 @@ body.fake-fullscreen #app{position:fixed;inset:0;width:100vw;height:100vh;z-inde
 #school-end-text{background:rgba(0,0,0,.35);border-radius:10px;padding:12px;margin:10px 0;font-size:13px;line-height:1.6;color:#cfe}
 @media (max-height:400px){#instructor{font-size:11px;padding:6px 8px}#ins-t{max-height:30vh}}
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <div id="app">
@@ -187,6 +198,19 @@ body.fake-fullscreen #app{position:fixed;inset:0;width:100vw;height:100vh;z-inde
 <div id="start-modal" class="modal hidden"><div class="modal-content">
   <h1>✈ 2D FLIGHT SIMULATOR PRO 10</h1>
   <div class="sub" id="best-line"></div>
+  <div id="mode-menu">
+    <div class="section-label">РЕЖИМ ГРИ</div>
+    <div class="btn-row"><button id="mode-solo" class="primary">Грати соло</button><button id="mode-multi">Мультиплеєр</button></div>
+    <div id="net-panel">
+      <div class="btn-row"><button id="net-create" class="primary">Створити кімнату</button></div>
+      <div id="net-room-info" class="sub"></div>
+      <div class="btn-row"><button id="net-copy">Копіювати запрошення</button></div>
+      <div class="section-label">АБО ПРИЄДНАТИСЯ ЗА КОДОМ</div>
+      <input id="net-code" maxlength="6" placeholder="Код кімнати (5–6 символів)" autocomplete="off">
+      <div class="btn-row"><button id="net-join" class="primary">Приєднатися</button></div>
+      <div id="net-status">Не підключено</div>
+    </div>
+  </div>
   <div class="section-label">ЛІТАК</div>
   <div id="aircraft-grid" class="aircraft-grid"></div>
   <p style="margin:0 0 8px;font-size:11px;color:#8fb8cc;text-align:left">🌍 Безкінечний світ: рельєф, погода й час доби змінюються випадково.</p>
@@ -282,6 +306,7 @@ body.fake-fullscreen #app{position:fixed;inset:0;width:100vw;height:100vh;z-inde
   <div class="btn-row"><button id="ov-retry" class="primary">↻ Ще раз</button><button id="ov-menu">☰ Меню</button></div>
 </div></div>
 
+<div id="net-hud"></div>
 <div id="toast"></div>
 <div id="instructor" class="hidden">
   <div id="ins-h"></div><div id="ins-t"></div><div id="ins-bar"><i></i></div>
@@ -311,6 +336,7 @@ body.fake-fullscreen #app{position:fixed;inset:0;width:100vw;height:100vh;z-inde
     <div class="ctrl-label" id="throttle-label">THR 0%</div>
   </div>
   <button id="fire-btn">FIRE<br><span>—</span></button>
+  <button id="turn-btn" type="button">↶ РОЗВОРОТ [R]</button>
   <button id="bomb-btn">BOMB<br><span>—</span></button>
   <div id="joystick-control" class="joy-yoke"><div id="joystick-base"><div id="joystick-knob"></div><div class="js-label" id="js-label">YOKE</div></div></div>
   <div id="sys-controls">
@@ -1382,13 +1408,17 @@ const SCENES={
 /* ---- state ---- */
 const state={mapKey:'ukraine',aircraftKey:'cessna',sceneKey:'free',started:false,paused:false,muted:false,finished:false,destroyed:false,time:0,dayTime:35,nightLock:false,
   score:0,kills:0,wave:0,waveTimer:0,health:100,fireCooldown:0,weaponAmmo:0,enemySpawnTimer:5,zoomFactor:1,overTimer:0,overReason:'',tookOff:false,landings:0,stopPending:false,lastTD:null,maxAlt:0,maxSpeed:0,weatherMode:'auto',bombAmmo:0,bombCooldown:0,ejected:false};
-const plane={};
-function resetPlane(){Object.assign(plane,{x:0,alt:0,vx:0,vy:0,angle:0,angularVel:0,throttle:0,thr:0,fuel:1,gearDown:false,gearPos:0,flaps:0,flapPos:0,airbrake:false,braking:false,
+const plane={facing:1,turnCooldown:0,turnTimer:0};
+function localPlayerState(){return {id:net.peer?net.peer.id:'local',name:net.playerName||'Пілот',x:plane.x,y:plane.alt,vx:plane.vx,vy:plane.vy,angle:plane.angle,hp:state.health,isLocal:true,facing:plane.facing||1,turnTimer:plane.turnTimer||0}}
+function syncPlayers(){players.length=0;if(state.started)players.push(localPlayerState());for(const r of net.remote.values())players.push(r)}
+function resetPlane(){Object.assign(plane,{x:0,alt:0,vx:0,vy:0,angle:0,angularVel:0,facing:1,turnCooldown:0,turnTimer:0,throttle:0,thr:0,fuel:1,gearDown:false,gearPos:0,flaps:0,flapPos:0,airbrake:false,braking:false,
   autopilot:false,apAlt:0,apSpd:0,pitchInput:0,propAngle:0,airspeed:0,alpha:0,stallWarning:false,onGround:false,gearBroken:false,engineBroken:false,engineOut:false,wingBroken:false,
   thrustFactor:1,liftFactor:1,wasAirborne:false,peakAlt:0,g:1,overG:0,rough:0,acc:0,prevV:0,overspeed:false,hookReady:false,arrested:false,catT:0})}
 resetPlane();
 const world={wind:{x:0,y:0,turbulence:0},curWind:{x:0,y:0},aiPlanes:[],enemies:[],birds:[],cars:[],ships:[],balloons:[],clouds:[],stars:[],parked:[],runwayTraffic:null,targets:[],pilot:null,spawnTimer:0,rainOn:0,flash:0,flashTimer:8,rain:[],weatherMode:'clear',stormX:0,stormStrength:0,gust:0,snow:[],wxT:null,wxTimer:90,wxLock:false,snowI:0,gustAmp:0,catT:0,thermT:0,thermV:0,evT:60};
-const projectiles=[],enemyShots=[],particles=[],contrails=[],bombs=[],craters=[];
+const bullets=[],projectiles=bullets,enemyShots=[],particles=[],contrails=[],bombs=[],craters=[];
+const players=[];
+const net={mode:'solo',peer:null,conn:null,host:false,room:'',status:'Не підключено',sendTimer:0,remote:new Map(),applying:false,lastShot:0};
 const cam={x:0,y:0,zoom:5,shake:0};
 const atc={open:false,log:[],lastRequest:0,landingCleared:false,takeoffCleared:false,pending:null};
 const env={day:1,night:0,sunElev:1};
@@ -1684,6 +1714,24 @@ function updateWreckage(dt){
   for(let i=wreckage.length-1;i>=0;i--){const w=wreckage[i];w.vy-=G*.72*dt;w.x+=w.vx*dt;w.y+=w.vy*dt;w.rot+=w.vr*dt;w.life-=dt;if(w.y<terrainHeight(w.x)){w.y=terrainHeight(w.x);w.vx*=.45;w.vy=Math.abs(w.vy)*.18;w.vr*=.4}if(w.life<=0)wreckage.splice(i,1)}
 }
 
+/* ---- quick 180-degree turn ---- */
+function quickTurn(){
+  if(!state.started||state.paused||state.destroyed||plane.turnCooldown>0)return;
+  plane.facing=(plane.facing||1)*-1;
+  plane.vx=-plane.vx;
+  plane.angle=wrapA(plane.angle+Math.PI);
+  plane.angularVel=0;
+  plane.turnCooldown=.75;plane.turnTimer=.28;
+  // Nudge away from nearby terrain and walls while preserving vertical momentum.
+  plane.x+=plane.facing*2;
+  if(plane.alt<terrainHeight(plane.x)+CFG.cgH+3){plane.alt=terrainHeight(plane.x)+CFG.cgH+3;plane.vy=Math.max(plane.vy,2)}
+  if(plane.onGround){plane.vx=plane.facing*Math.max(8,Math.abs(plane.vx))}
+  playBeep(720,.08,.12);toast('РОЗВОРОТ','good');
+  sendNet({type:'turn',facing:plane.facing,angle:plane.angle,vx:plane.vx,vy:plane.vy});
+}
+$('turn-btn').addEventListener('click',quickTurn);
+plane.facing=1;
+document.addEventListener('keydown',e=>{if(e.code==='KeyR'&&!e.repeat&&state.started&&!state.finished){e.preventDefault();quickTurn()}});
 /* ---- weapons ---- */
 function fireWeapon(){
   const w=CFG.weapons;if(!w||state.fireCooldown>0||state.weaponAmmo<=0||state.destroyed||state.ejected)return;
@@ -1692,7 +1740,8 @@ function fireWeapon(){
   let target=null;
   if(w.type==='missile'){let best=1600;for(const e of world.enemies){const d=Math.hypot(e.x-mx,e.y-my);if(d<best){best=d;target=e}}}
   const spread=w.type==='gun'?(Math.random()-.5)*.012:0,a=plane.angle+spread;
-  projectiles.push({x:mx,y:my,vx:plane.vx+Math.cos(a)*w.speed,vy:plane.vy+Math.sin(a)*w.speed,speed:w.speed,life:w.type==='missile'?4.5:1.5,type:w.type,damage:w.damage,target});
+  const shot={x:mx,y:my,vx:plane.vx+Math.cos(a)*w.speed,vy:plane.vy+Math.sin(a)*w.speed,speed:w.speed,life:w.type==='missile'?4.5:1.5,type:w.type,damage:w.damage,target,ownerId:net.peer?net.peer.id:'local'};
+  projectiles.push(shot);sendNet({type:'shot',bullet:{x:shot.x,y:shot.y,vx:shot.vx,vy:shot.vy,speed:shot.speed,life:shot.life,type:shot.type,damage:shot.damage,ownerId:shot.ownerId}});
   state.fireCooldown=w.rate;state.weaponAmmo--;blackboxLog('Застосовано озброєння: '+w.name+'.');
   if(w.type==='gun')plane.vx-=dx*.3;
   playBeep(w.type==='gun'?350:580,.06,.12);updateFireButton();
@@ -1709,6 +1758,16 @@ function updateProjectiles(dt){
     if(p.type==='missile'&&Math.random()<dt*40)addP(p.x,p.y,-p.vx*.05,-p.vy*.05,.7,.4,'230,235,245','smoke');
     if(p.y<=0||p.y<terrainHeight(p.x)*.9&&p.y<260){addDust(p.x,Math.max(0,p.y),1);projectiles.splice(i,1);continue}
     let hit=false;
+    const localId=net.peer?net.peer.id:'local';
+    if(p.ownerId!==localId&&Math.hypot(p.x-plane.x,p.y-(plane.alt+CFG.cgH*.6))<Math.max(5,CFG.len*.28)&&!state.destroyed){
+      state.health=Math.max(0,state.health-(p.damage||10));addExplosion(p.x,p.y,6);hit=true;if(state.health<=0)crash('Збито гравцем');
+    }
+    for(const other of net.remote.values()){
+      if(p.ownerId!==other.id&&Math.hypot(p.x-other.x,p.y-other.y)<Math.max(5,CFG.len*.28)){
+        other.hp=Math.max(0,other.hp-(p.damage||10));p.life=0;hit=true;break;
+      }
+    }
+    if(hit){projectiles.splice(i,1);continue}
     for(let ei=world.enemies.length-1;ei>=0;ei--){
       const e=world.enemies[ei],dx=p.x-e.x,dy=p.y-e.y;
       if(dx*dx+dy*dy<130){e.health-=p.damage;e.hitFlash=.15;addExplosion(p.x,p.y,8);projectiles.splice(i,1);hit=true;if(e.health<=0)killEnemy(e,ei);break}
@@ -2358,7 +2417,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='KeyP')pauseGame();
   if(state.paused||state.destroyed)return;
   if(e.code==='KeyG')toggleGear();if(e.code==='KeyF')cycleFlaps();if(e.code==='KeyB')toggleBrake();
-  if(e.code==='KeyV')toggleAirbrake();if(e.code==='KeyE')ejectPilot();if(e.code==='KeyN')plane.noseManual=!plane.noseManual;if(e.code==='KeyQ')stallRecover();if(e.code==='KeyA')toggleAP();if(e.code==='KeyR'&&state.finished)restart();
+  if(e.code==='KeyV')toggleAirbrake();if(e.code==='KeyE')ejectPilot();if(e.code==='KeyN')plane.noseManual=!plane.noseManual;if(e.code==='KeyQ')stallRecover();if(e.code==='KeyA')toggleAP();
   if(e.code==='Equal'||e.code==='NumpadAdd')adjustZoom(.2);if(e.code==='Minus'||e.code==='NumpadSubtract')adjustZoom(-.2);
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false});
@@ -2407,6 +2466,7 @@ document.querySelectorAll('#start-modal .scenes button').forEach(b=>b.addEventLi
 
 function hideAllModals(){document.querySelectorAll('.modal').forEach(m=>m.classList.add('hidden'))}
 function startScene(sceneKey,aircraftKey,opts){
+  if(net.mode==='multi'&&!net.applying)sendNet({type:'start',sceneKey,aircraftKey});
   if(aircraftKey)state.aircraftKey=aircraftKey;
   state.sceneKey=sceneKey;CFG=DB[state.aircraftKey];
   try{lsSet('fsp2_last',{ac:state.aircraftKey})}catch(e){}
@@ -2449,7 +2509,7 @@ async function requestFullscreenAndLock(){
   try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}
 }
 function restart(){startScene(state.sceneKey,state.aircraftKey,state.school?{school:state.school.idx}:undefined)}
-function showMenu(){state.school=null;state.schoolEnd=false;$('instructor').classList.add('hidden');if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}state.started=false;state.paused=false;hideAllModals();$('controls').classList.add('hidden');$('atc-panel').classList.remove('open');updateBestLine();buildAircraftGrid();$('start-modal').classList.remove('hidden')}
+function showMenu(){if(net.conn&&net.peer)sendNet({type:'leave',id:net.peer.id});disconnectNet();net.mode='solo';state.school=null;state.schoolEnd=false;$('instructor').classList.add('hidden');if(window.speechSynthesis)try{speechSynthesis.cancel()}catch(e){}state.started=false;state.paused=false;hideAllModals();$('controls').classList.add('hidden');$('atc-panel').classList.remove('open');updateBestLine();buildAircraftGrid();$('start-modal').classList.remove('hidden')}
 function pauseGame(){
   if(!state.started||state.destroyed||state.schoolEnd)return;
   if(state.paused){resumeGame();return}
@@ -3235,6 +3295,15 @@ function drawPlayer(){
   if(w&&w.type==='gun'&&state.fireCooldown>w.rate*.45&&state.weaponAmmo>0){const mx=(a.L||CFG.len)*.5,g=ctx.createRadialGradient(mx,0,0,mx,0,.9);g.addColorStop(0,'rgba(255,250,200,.95)');g.addColorStop(.4,'rgba(255,170,60,.7)');g.addColorStop(1,'rgba(255,120,30,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(mx,0,.9,0,TAU);ctx.fill()}
   ctx.restore();
 }
+function drawRemotePlayers(){
+  for(const p of net.remote.values()){
+    if(p.hp<=0)continue;
+    const s=W2S(p.x,p.y+CFG.cgH);if(s.x<-200||s.x>canvasW+200||s.y<-150||s.y>canvasH+150)continue;
+    ctx.save();ctx.translate(s.x,s.y);ctx.rotate(-p.angle);ctx.scale(cam.zoom,-cam.zoom);
+    drawArt(ctx,state.aircraftKey,{gp:0,thr:.5,pitch:0,fp:0,propAng:0,t:state.time,night:env.night,hasFlaps:false});
+    ctx.restore();ctx.save();ctx.font='11px monospace';ctx.textAlign='center';ctx.fillStyle='#9fffc2';ctx.fillText(p.name||'Гравець',s.x,s.y-24);ctx.restore();
+  }
+}
 function drawRain(){
   if(world.rainOn<.02)return;
   const n=settings.quality==='low'?60:150;
@@ -3506,7 +3575,7 @@ function render(){
   drawSky();drawClouds();drawMountainsBG();drawGround();drawWorldObjects();drawTargets();drawEnemies();
   if(env.night>.02){ctx.fillStyle='rgba(3,8,28,'+env.night*.4+')';ctx.fillRect(-20,-20,canvasW+40,canvasH+40)}
   const gy=W2S(0,0).y;for(const a of getAirportsAround(cam.x))drawRunwayLights(gy,a);
-  drawProjectiles();drawBombs();drawShadow();drawWreckage();drawPlayer();drawBombSight();drawPilot();drawParticles();drawRain();drawSnow();
+  drawProjectiles();drawBombs();drawShadow();drawWreckage();drawPlayer();drawRemotePlayers();drawBombSight();drawPilot();drawParticles();drawRain();drawSnow();
   ctx.restore();
   drawHUD();drawMinimap();
 }
@@ -3516,10 +3585,82 @@ function loop(now){
   const portrait=window.matchMedia&&matchMedia('(orientation: portrait)').matches;
   if(portrait&&state.started&&!state.paused&&!state.finished&&!state.destroyed)pauseGame();
   if(state.started&&!state.paused&&!portrait)simulate(dt);
+  interpolateRemote();syncPlayers();
   updateAudio();
-  if(state.started){render();updateSysButtons()}
+  if(state.started){render();updateSysButtons();$('turn-btn').disabled=plane.turnCooldown>0}
   requestAnimationFrame(loop);
 }
+
+/* ================= PEERJS MULTIPLAYER ================= */
+function setNetStatus(msg){net.status=msg;$('net-status').textContent=msg;$('net-hud').textContent=msg+(net.room?' • '+net.room:'');}
+function sendNet(packet){
+  if(net.conn&&net.conn.open){try{net.conn.send(packet)}catch(e){}}
+}
+function roomCode(){return Math.random().toString(36).slice(2,8).toUpperCase().padEnd(6,'A')}
+function connectPeerConnection(conn){
+  net.conn=conn;setNetStatus('Підключення...');
+  conn.on('open',()=>{setNetStatus('У бою');sendNet({type:'hello',name:net.playerName||'Пілот'});if(net.host&&state.started)sendNet({type:'start',sceneKey:state.sceneKey,aircraftKey:state.aircraftKey})});
+  conn.on('data',data=>{
+    if(!data||typeof data!=='object')return;
+    if(data.type==='state'){
+      const old=net.remote.get(data.player.id)||{};
+      net.remote.set(data.player.id,{...old,...data.player,targetX:data.player.x,targetY:data.player.y,targetAngle:data.player.angle,received:performance.now()});
+      syncPlayers();
+    }else if(data.type==='shot'){
+      if(data.bullet&&data.bullet.ownerId!== (net.peer&&net.peer.id))projectiles.push({...data.bullet,target:null});
+    }else if(data.type==='turn'){
+      const r=net.remote.get(data.id);if(r)Object.assign(r,{facing:data.facing,angle:data.angle,vx:data.vx,vy:data.vy});
+    }else if(data.type==='start'&&!net.host){
+      net.applying=true;startScene(data.sceneKey,data.aircraftKey);net.applying=false;
+    }else if(data.type==='leave'){net.remote.delete(data.id);syncPlayers()}
+    else if(data.type==='hello'){setNetStatus('У бою')}
+  });
+  conn.on('close',()=>{net.remote.clear();syncPlayers();setNetStatus('З’єднання розірвано')});
+  conn.on('error',()=>setNetStatus('З’єднання розірвано'));
+}
+function createRoom(){
+  if(!window.Peer){setNetStatus('PeerJS не завантажився');return}
+  disconnectNet();net.mode='multi';net.host=true;net.room=roomCode();setNetStatus('Підключення...');
+  net.peer=new Peer('flight-'+net.room,{debug:1});
+  net.peer.on('open',()=>{setNetStatus('Кімната готова — очікуємо гравця');$('net-room-info').textContent='Код кімнати: '+net.room});
+  net.peer.on('connection',conn=>connectPeerConnection(conn));
+  net.peer.on('error',err=>{setNetStatus('Помилка з’єднання: '+err.type);});
+}
+function joinRoom(code){
+  code=(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  if(code.length<5){setNetStatus('Введіть код із 5–6 символів');return}
+  if(!window.Peer){setNetStatus('PeerJS не завантажився');return}
+  disconnectNet();net.mode='multi';net.host=false;net.room=code;setNetStatus('Підключення...');
+  net.peer=new Peer({debug:1});
+  net.peer.on('open',()=>{const conn=net.peer.connect('flight-'+code,{reliable:true});connectPeerConnection(conn)});
+  net.peer.on('error',err=>setNetStatus('З’єднання розірвано: '+err.type));
+}
+function disconnectNet(){
+  try{if(net.conn)net.conn.close();if(net.peer)net.peer.destroy()}catch(e){}
+  net.peer=null;net.conn=null;net.remote.clear();net.host=false;net.room='';syncPlayers();
+}
+$('mode-solo').addEventListener('click',()=>{disconnectNet();net.mode='solo';$('net-panel').classList.remove('visible');$('mode-solo').classList.add('primary');$('mode-multi').classList.remove('primary');$('net-hud').style.display='none'});
+$('mode-multi').addEventListener('click',()=>{$('net-panel').classList.add('visible');$('mode-multi').classList.add('primary');$('mode-solo').classList.remove('primary');$('net-hud').style.display='block';net.mode='multi'});
+$('net-create').addEventListener('click',createRoom);
+$('net-join').addEventListener('click',()=>joinRoom($('net-code').value));
+$('net-code').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom($('net-code').value)});
+$('net-copy').addEventListener('click',()=>{const url=location.href.split('?')[0]+'?room='+net.room;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>toast('Посилання скопійовано','good')).catch(()=>toast('Код кімнати: '+net.room));else toast('Код кімнати: '+net.room)});
+const roomFromUrl=new URLSearchParams(location.search).get('room');
+if(roomFromUrl){$('net-panel').classList.add('visible');$('mode-multi').classList.add('primary');$('mode-solo').classList.remove('primary');net.mode='multi';$('net-code').value=roomFromUrl;joinRoom(roomFromUrl);$('net-hud').style.display='block'}
+setInterval(()=>{
+  if(net.mode!=='multi'||!state.started||state.paused||!net.conn||!net.conn.open)return;
+  const p=localPlayerState();sendNet({type:'state',player:p});
+},40);
+function interpolateRemote(){
+  const now=performance.now();
+  for(const r of net.remote.values()){
+    const dt=Math.min(.08,Math.max(0,(now-(r.received||now))/1000));
+    r.x=lerp(r.x,r.targetX||r.x,Math.min(1,dt*12));
+    r.y=lerp(r.y,r.targetY||r.y,Math.min(1,dt*12));
+    r.angle=lerp(r.angle,r.targetAngle||r.angle,Math.min(1,dt*10));
+  }
+}
+
 (function(){const l=lsGet('fsp2_last',{});
   if(l.ac&&DB[l.ac])state.aircraftKey=l.ac;
 })();
